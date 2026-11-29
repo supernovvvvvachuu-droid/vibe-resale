@@ -1,4 +1,7 @@
-import {validatedExternalUrl} from './link-policy.mjs?v=20261127-3';
+import {validatedExternalUrl} from './link-policy.mjs?v=20261129-1';
+import {hasCurrentApproval} from './approval.mjs?v=20261129-1';
+import {readUserQuiz} from './user-quizzes.mjs?v=20261129-1';
+import {listingStyleFromBody} from './style-policy.mjs?v=20261129-1';
 
 // Match the whole attachment address, never a safe-looking prefix of another URL.
 export const photoPattern=/^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -9,9 +12,10 @@ function photoAddress(value) {
   for(const match of value.matchAll(/https:\/\/[^\s<>"')\]]+/ig))if(photoPattern.test(match[0]))return match[0];
   return null;
 }
-export function readListing(issue,categories=[]) {
+export async function readListing(issue,categories=[],repository=repoPath()) {
   if(!issue||typeof issue!=='object'||Array.isArray(issue)||issue.pull_request||issue.state!=='open'||typeof issue.title!=='string'||!issue.title.startsWith('Продам: ')||typeof issue.body!=='string'||!Number.isSafeInteger(issue.number)||issue.number<1)return null;
   if(issue.title.length>300||issue.body.length>65536)return null;
+  if(!await hasCurrentApproval(issue,repository))return null;
   const body=issue.body.replaceAll('\r',''),fields=Object.create(null);
   for(const match of body.matchAll(/^### (.+)\n+([\s\S]*?)(?=^### |(?![\s\S]))/gm)) {
     const name=match[1].trim();
@@ -27,7 +31,9 @@ export function readListing(issue,categories=[]) {
   const title=issue.title.slice(8).trim();
   if(!title||!image||!url||!SELLER_HOSTS.has(url.hostname)||price===null||price>10000000)return null;
   if((fields['Описание']||'').length>5000||(fields['Размер']||'').length>100||(fields['Состояние']||'').length>300)return null;
-  const categoryIds=(Array.isArray(categories)?categories:[]).filter(c=>c&&typeof c.id==='string'&&(c.id===fields['Вайб']||c.name===fields['Вайб'])).map(c=>c.id);
+  const style=listingStyleFromBody(issue.body,Array.isArray(categories)?categories:[]);
+  if(!style)return null;
+  const categoryIds=[style];
   return {id:'seller-'+issue.number,kind:'item',title,price,image,externalUrl,categoryIds,marketplace:url.hostname,size:fields['Размер']||'Не указан',condition:fields['Состояние']||'Не указано',description:fields['Описание']||''};
 }
 export function repoPath() {
@@ -39,9 +45,9 @@ export function saleLink(){
   const params=new URLSearchParams({title:'Продам: название вещи',body:'### Цена\n\n1000\n\n### Фото\n\nПрикрепи сюда фото с устройства.\n\n### Объявление или контакт\n\nВставь прямую HTTPS-ссылку на вещь на Авито без параметров отслеживания или свой профиль https://t.me/…\n\n### Размер\n\nM\n\n### Вайб\n\ngrunge\n\n### Состояние\n\nХорошее\n\n### Описание\n\nОпиши вещь.'});
   return 'https://github.com/'+repoPath()+'/issues/new?'+params;
 }
-export async function sellerItems(categories){
-  const items=[],seen=new Set(),deadline=Date.now()+TOTAL_TIMEOUT;
-  const partial=message=>{items.warning=message;return items;};
+export async function communityContent(categories){
+  const content={items:[],quizzes:[]},seen=new Set(),deadline=Date.now()+TOTAL_TIMEOUT,repository=repoPath();
+  const partial=message=>{content.warning=message;return content;};
   for(let page=1;page<=MAX_PAGES;page++) {
     const remaining=deadline-Date.now();
     if(remaining<=0)return partial('Не все объявления успели загрузиться. Обнови страницу позже.');
@@ -50,7 +56,7 @@ export async function sellerItems(categories){
     try {
       const issues=await Promise.race([
         (async()=>{
-          const response=await fetch('https://api.github.com/repos/'+repoPath()+'/issues?state=open&per_page='+PAGE_SIZE+'&page='+page,{signal:controller.signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{Accept:'application/vnd.github+json'}});
+          const response=await fetch('https://api.github.com/repos/'+repository+'/issues?state=open&labels=approved&per_page='+PAGE_SIZE+'&page='+page,{signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{Accept:'application/vnd.github+json'}});
           if(!response.ok)throw Error(FAILURE);
           const data=await response.json();
           if(!Array.isArray(data)||data.length>PAGE_SIZE)throw Error(FAILURE);
@@ -59,15 +65,26 @@ export async function sellerItems(categories){
         new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error(FAILURE));},Math.min(PAGE_TIMEOUT,remaining));})
       ]);
       for(const issue of issues) {
-        // A malformed listing cannot discard otherwise valid listings.
-        let item;try{item=readListing(issue,categories);}catch{continue;}
-        if(item&&!seen.has(item.id)){seen.add(item.id);items.push(item);}
+        if(Date.now()>=deadline)return partial('Не все объявления успели загрузиться. Обнови страницу позже.');
+        // One malformed publication cannot discard other approved content.
+        let item;
+        try{
+          if(typeof issue?.title!=='string')continue;
+          if(issue.title.startsWith('Продам: '))item=await readListing(issue,categories,repository);
+          else if(issue.title.startsWith('Тест: '))item=await readUserQuiz(issue,categories,repository);
+        }catch{continue;}
+        if(item&&!seen.has(item.id)){seen.add(item.id);content[item.kind==='quiz'?'quizzes':'items'].push(item);}
       }
-      if(issues.length<PAGE_SIZE)return items;
+      if(issues.length<PAGE_SIZE)return content;
     }catch {
-      if(items.length)return partial('Часть объявлений не загрузилась. Обнови страницу позже.');
+      if(content.items.length||content.quizzes.length)return partial('Часть публикаций не загрузилась. Обнови страницу позже.');
       throw Error(FAILURE);
     }finally{clearTimeout(timer);}
   }
   return partial('Показаны первые 1000 заявок. Остальные можно посмотреть в GitHub Issues.');
+}
+export async function sellerItems(categories){
+  const content=await communityContent(categories);
+  if(content.warning)content.items.warning=content.warning;
+  return content.items;
 }

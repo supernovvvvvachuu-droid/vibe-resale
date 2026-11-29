@@ -1,16 +1,17 @@
-import {saleLink} from './listings.mjs?v=20261127-3';
-import { api, setCSRF } from './api.mjs?v=20261127-3';
-import { scoreQuiz, readGuestFavorites, safeImagePath } from './core.mjs?v=20261127-3';
-import { e, icon, header, footer, empty, intro } from './components.mjs?v=20261127-3';
-import * as views from './views.mjs?v=20261127-3';
-import * as owner from './owner-sections.mjs?v=20261127-3';
-import { uploadOwnerImages } from './owner-upload.mjs?v=20261127-3';
-import { creator, handleBuilder, readSubmission } from './creator.mjs?v=20261127-3';
-import { handleCompositionBuilder, updateCompositionForm } from './composition-form.mjs?v=20261127-3';
-import { initTurnstile, mountTurnstile, turnstileToken, resetTurnstile, clearTurnstile, clearAllTurnstile } from './turnstile.mjs?v=20261127-3';
+import {saleLink, repoPath} from './listings.mjs?v=20261129-1';
+import { api, setCSRF } from './api.mjs?v=20261129-1';
+import { scoreQuiz, readGuestFavorites, safeImagePath } from './core.mjs?v=20261129-1';
+import { e, icon, header, footer, empty, intro } from './components.mjs?v=20261129-1';
+import * as views from './views.mjs?v=20261129-1';
+import * as owner from './owner-sections.mjs?v=20261129-1';
+import { uploadOwnerImages } from './owner-upload.mjs?v=20261129-1';
+import { creator, handleBuilder, readSubmission, quizIssueTransfer } from './creator.mjs?v=20261129-1';
+import { validateQuizData, quizIssueBody } from './quiz-data.mjs?v=20261129-1';
+import { handleCompositionBuilder, updateCompositionForm } from './composition-form.mjs?v=20261129-1';
+import { initTurnstile, mountTurnstile, turnstileToken, resetTurnstile, clearTurnstile, clearAllTurnstile } from './turnstile.mjs?v=20261129-1';
 
 const emptyCatalog=()=>({categories:[],quizzes:[],items:[],links:[],collections:[]});
-const state={catalog:emptyCatalog(),user:null,authProvider:null,accessMode:null,cmsAvailable:false,ownerSignIn:false,favorites:[],mine:[],queue:[],users:[],adminContent:[],attempt:null};
+const state={catalog:emptyCatalog(),user:null,authProvider:null,accessMode:null,cmsAvailable:false,ownerSignIn:false,favorites:[],mine:[],queue:[],users:[],adminContent:[],attempt:null,pendingQuizIssue:null};
 const main=document.querySelector('#main'),dialog=document.querySelector('#auth-dialog');
 const guestFavorites=()=>readGuestFavorites({getItem:key=>localStorage.getItem(key)});
 let renderVersion=0,toastTimer,authMode='login',authVersion=0,initialized=false,sessionCheck;
@@ -18,12 +19,12 @@ function toast(message,error=false){const el=document.querySelector('#toast');el
 function currentRoute(){return new URL(location.hash.slice(1)||'/',location.origin);}
 const inviteOnly=()=>state.accessMode==='invite-only';
 const browseOnly=()=>state.accessMode==='browse-only';
-const browseNotice=()=>empty('Без регистрации и личных кабинетов','В этой версии можно проходить тесты, смотреть каталог и сохранять избранное в своём браузере. Публикации посетителей отключены.','#/catalog','Открыть каталог');
+const browseNotice=()=>empty('Без регистрации и личных кабинетов','Можно проходить и создавать тесты, смотреть каталог и сохранять избранное в своём браузере. Публикации отправляются через GitHub на ручную проверку.','#/catalog','Открыть каталог');
 function forgetSession(){
   authVersion++;
   clearAllTurnstile();
   state.user=null;state.authProvider=null;setCSRF(null);
-  state.mine=[];state.queue=[];state.users=[];state.adminContent=[];state.attempt=null;
+  state.mine=[];state.queue=[];state.users=[];state.adminContent=[];state.attempt=null;state.pendingQuizIssue=null;
   state.favorites=inviteOnly()?[]:guestFavorites();
   if(inviteOnly())state.catalog=emptyCatalog();
 }
@@ -49,8 +50,9 @@ async function render({scroll=true}={}){
   document.querySelector('#header').innerHTML=header(state,path);
   document.querySelector('#footer').innerHTML=footer(state);
   try{
-    if(path==='/sell')html=intro('Для продавцов','Выставить вещь','Укажи цену, добавь фото и оставь ссылку на Авито или Telegram. Покупатель увидит вещь в каталоге и свяжется с тобой напрямую.')+`<div class="form-card"><h2>Публикация через GitHub</h2><p>Войди в GitHub, замени название после «Продам: », заполни поля и перетащи фото под заголовок «Фото». Сохрани заголовки полей. Нажми Create, затем обнови каталог. Первое фото станет обложкой.</p><p>Чтобы снять вещь с продажи, закрой своё объявление кнопкой Close issue.</p><a class="button primary" href="${e(saleLink())}">Добавить объявление на GitHub ↗</a></div>`;
-    else if(browseOnly()&&['/create','/account','/admin'].includes(path))html=browseNotice();
+    if(path==='/sell')html=intro('Для продавцов','Выставить вещь','Укажи цену, добавь фото и оставь ссылку на Авито или Telegram. После ручной проверки покупатель увидит вещь в каталоге и свяжется с тобой напрямую.')+`<div class="form-card"><h2>Публикация через GitHub</h2><p>Войди в GitHub, замени название после «Продам: », заполни поля и перетащи фото под заголовок «Фото». Сохрани заголовки полей. Нажми Create и дождись ручной проверки администратором. После одобрения объявление появится в каталоге. Первое фото станет обложкой.</p><p>Изменение названия, текста или ссылки отправляет объявление на повторную проверку. Чтобы снять вещь с продажи, закрой своё объявление кнопкой Close issue.</p><a class="button primary" href="${e(saleLink())}">Добавить объявление на GitHub ↗</a></div>`;
+    else if(browseOnly()&&path==='/create'){state.pendingQuizIssue=null;html=creator(state,url.searchParams);}
+    else if(browseOnly()&&['/account','/admin'].includes(path))html=browseNotice();
     else if(inviteOnly()&&!state.user)html=authGate();
     else if(path==='/')html=views.home(state);
     else if(path==='/shop'&&state.cmsAvailable){const data=await api('/shop');if(version!==renderVersion)return;html=owner.publicShop(state,data.products,url.searchParams);}
@@ -127,7 +129,7 @@ async function favorite(button){
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action;
   try{
-    if(browseOnly()&&!['favorite','reload','start-quiz','previous-question','exit-quiz','share-result','close-auth'].includes(action)){toast('Регистрация и публикации посетителей отключены.');return;}
+    if(browseOnly()&&!['favorite','reload','start-quiz','previous-question','exit-quiz','share-result','close-auth','copy-quiz-issue','add-result','remove-result','add-question','remove-question','add-answer','remove-answer'].includes(action)){toast('Эта операция недоступна без входа. Тест можно создать через редактор.');return;}
     if(action==='auth')showAuth();
     else if(action==='register')showAuth('register');
     else if(action==='close-auth'){clearTurnstile(document.querySelector('#auth-form'));dialog.close();}
@@ -138,6 +140,12 @@ document.addEventListener('click',async event=>{
     else if(action==='previous-question'){if(state.attempt&&state.attempt.index>0){state.attempt.index--;await render();}}
     else if(action==='exit-quiz'){state.attempt=null;await render();}
     else if(action==='share-result'){try{await navigator.clipboard.writeText(location.href);toast('Ссылка на результат скопирована');}catch{toast('Скопируй адрес страницы из строки браузера.');}}
+    else if(action==='copy-quiz-issue'){
+      const pending=state.pendingQuizIssue,field=document.querySelector('#quiz-issue-body'),status=document.querySelector('#quiz-copy-status');
+      if(!pending||!field||!status)throw new Error('Сначала подготовь тест к отправке.');
+      try{await navigator.clipboard.writeText(pending.body);status.textContent='Тест скопирован. Теперь открой GitHub и вставь его в описание нового Issue.';toast('Тест скопирован');}
+      catch{const details=field.closest('details');if(details)details.open=true;field.focus();field.select();status.textContent='Браузер не разрешил копирование. Текст выделен: скопируй его вручную и вставь на GitHub.';}
+    }
     else if(action==='owner-photo-remove'){
       const form=button.closest('#owner-entry-form');if(!form||form.dataset.uploading==='true')return;
       button.closest('[data-owner-photo]')?.remove();const photos=[...form.querySelectorAll('[name=imageIds]')].map(el=>el.value);form.querySelector('[data-owner-photos]').innerHTML=owner.renderOwnerPhotos(photos);
@@ -147,13 +155,15 @@ document.addEventListener('click',async event=>{
       button.disabled=true;await api('/owner/'+(button.dataset.kind==='post'?'posts':'products')+'/'+encodeURIComponent(button.dataset.id),{method:'DELETE',body:{version:Number(button.dataset.version)}});toast('Публикация удалена');await render({scroll:false});
     }
     else if(action==='add-material'||action==='remove-material')handleCompositionBuilder(action,button);
-    else if(['add-result','remove-result','add-question','remove-question','add-answer','remove-answer'].includes(action))handleBuilder(action,button,state);
+    else if(['add-result','remove-result','add-question','remove-question','add-answer','remove-answer'].includes(action)){if(button.closest('#quiz-issue-form'))clearQuizTransfer();handleBuilder(action,button,state);}
     else if(action==='invite'){button.disabled=true;try{const data=await api('/admin/invites',{method:'POST',body:{}});document.querySelector('#invite-result').innerHTML=`<div class="notice good"><p>Передай код одному участнику через свой обычный канал связи. Он показан только сейчас.</p><div class="invite-code">${e(data.code)}</div><p>Действует до ${new Date(data.expiresAt).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})} МСК</p><button class="button secondary small" data-action="copy-invite" data-code="${e(data.code)}">Скопировать код</button></div>`;}finally{button.disabled=false;}}
     else if(action==='copy-invite'){try{await navigator.clipboard.writeText(button.dataset.code);toast('Код скопирован');}catch{toast('Выдели и скопируй код вручную.');}}
   }catch(error){await handleAuthFailure(error);toast(error.message,true);button.disabled=false;}
 });
+function clearQuizTransfer(){state.pendingQuizIssue=null;const panel=document.querySelector('#quiz-issue-transfer');if(panel)panel.replaceChildren();}
 document.addEventListener('change',async event=>{
   const target=event.target;
+  if(target.closest('#quiz-issue-form'))clearQuizTransfer();
   if(target.name==='photos'&&target.closest('#owner-entry-form')){
     const form=target.closest('form'),status=form.querySelector('[data-owner-upload-status]'),errorEl=form.querySelector('.form-error');
     if(form.dataset.uploading==='true')return;
@@ -170,17 +180,27 @@ document.addEventListener('change',async event=>{
   if(target.name==='answer'&&state.attempt)state.attempt.answers[state.attempt.index]=Number(target.value);
   if(target.id==='link-quiz'){const quiz=state.catalog.quizzes.find(q=>q.id===target.value);document.querySelector('#link-result').innerHTML=quiz?.results.map(r=>`<option value="${e(r.id)}">${e(r.title)}</option>`).join('')||'';}
 });
-document.addEventListener('input',event=>{if(event.target.classList.contains('material-percent'))updateCompositionForm(event.target.closest('form'));});
+document.addEventListener('input',event=>{if(event.target.closest('#quiz-issue-form'))clearQuizTransfer();if(event.target.classList.contains('material-percent'))updateCompositionForm(event.target.closest('form'));});
 document.addEventListener('submit',async event=>{
   const form=event.target;if(!(form instanceof HTMLFormElement))return;event.preventDefault();if(form.dataset.busy==='true')return;
   const errorEl=form.querySelector('.form-error');if(errorEl)errorEl.textContent='';
   const submit=event.submitter||form.querySelector('[type=submit]');
   try{
-    if(browseOnly()&&!['catalog-filters','quiz-filters','quiz-answer','owner-shop-filters','owner-blog-filters'].includes(form.id))throw new Error('В этой версии нет регистрации и отправки публикаций.');
+    if(browseOnly()&&!['catalog-filters','quiz-filters','quiz-answer','owner-shop-filters','owner-blog-filters','quiz-issue-form'].includes(form.id))throw new Error('В этой версии нет регистрации и отправки публикаций.');
     if(['catalog-filters','quiz-filters','owner-shop-filters','owner-blog-filters'].includes(form.id)){const params=new URLSearchParams();for(const [key,value]of new FormData(form))if(String(value).trim()&&!(key==='sort'&&value==='new'))params.set(key,String(value));const path=currentRoute().pathname;location.hash=path+(params.size?'?'+params.toString():'');return;}
     if(form.id==='quiz-answer'){const fd=new FormData(form),value=fd.get('answer');if(value===null)throw new Error('Выбери ответ, который ближе тебе.');const a=state.attempt,q=state.catalog.quizzes.find(q=>q.id===a.quizId);a.answers[a.index]=Number(value);if(a.index<q.questions.length-1){a.index++;await render();}else{const result=scoreQuiz(q,a.answers);a.resultId=result.id;location.hash=`/quiz/${encodeURIComponent(q.id)}/result/${encodeURIComponent(result.id)}`;}return;}
     form.dataset.busy='true';form.querySelectorAll('[type=submit]').forEach(b=>b.disabled=true);
-    if(form.id==='auth-form'){
+    if(form.id==='quiz-issue-form'){
+      if(!browseOnly()||form.dataset.kind!=='quiz')throw new Error('Открой редактор пользовательского теста.');
+      const submission=readSubmission(form);
+      if(submission.kind!=='quiz')throw new Error('Через этот редактор отправляются только тесты.');
+      const quiz=validateQuizData(submission.data,state.catalog.categories),body=quizIssueBody(quiz);
+      state.pendingQuizIssue={title:quiz.title,body,repository:repoPath()};
+      const panel=document.querySelector('#quiz-issue-transfer');
+      if(!panel)throw new Error('Открой редактор ещё раз.');
+      panel.innerHTML=quizIssueTransfer(state.pendingQuizIssue);panel.scrollIntoView({block:'start'});
+    }
+    else if(form.id==='auth-form'){
       const mode=authMode,fd=new FormData(form),data={username:String(fd.get('username')),password:String(fd.get('password'))};
       if(mode==='register'){if(data.password!==fd.get('passwordConfirm'))throw new Error('Пароли не совпадают.');data.inviteCode=String(fd.get('inviteCode')).trim();}
       data.turnstileToken=await turnstileToken(form,mode==='register'?'register':'login');

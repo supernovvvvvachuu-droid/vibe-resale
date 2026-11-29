@@ -1,8 +1,8 @@
-import { cottonPercent, materialPercent, MATERIALS } from './materials.mjs?v=20261127-3';
+import { cottonPercent, materialPercent, MATERIALS } from './materials.mjs?v=20261129-1';
 export const escapeHTML = (value = '') => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money = value => Number.isFinite(value)&&value>0?new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(value):'Цена уточняется';
-// Only reviewed, bundled raster photographs can become content image URLs.
-// Keep this list in sync with assets/credits.json when adding an illustration.
+// Allow bundled raster paths and canonical GitHub attachments; moderators review content.
+// Keep bundled illustrations in sync with assets/credits.json.
 const contentImages=new Set(['hero','goth','jacket','y2k','coquette','lace','plaid','grunge','boots','academia','bag','necklace','vintage'].map(name=>`./assets/${name}.jpg`));
 export function safeImagePath(value){
   if(typeof value!=='string')return './assets/goth.jpg';
@@ -32,7 +32,11 @@ export function filterItems(items, { search = '', category = '', size = '', cond
 }
 export function resultItems(catalog, quizId, resultId) {
   const ids = new Set(catalog.links.filter(l => l.quizId === quizId && l.resultId === resultId).map(l => l.itemId));
-  return catalog.items.filter(item => ids.has(item.id));
+  const result=catalog.quizzes.find(quiz=>quiz.id===quizId)?.results?.find(result=>result.id===resultId);
+  if(!result||!Array.isArray(result.categoryIds)||!result.categoryIds.length)return [];
+  const score=item=>item.categoryIds.filter(category=>result.categoryIds.includes(category)).length;
+  return catalog.items.filter(item=>item.demo!==true&&Array.isArray(item.categoryIds)&&score(item)>0)
+    .sort((a,b)=>score(b)-score(a)||Number(ids.has(b.id))-Number(ids.has(a.id)));
 }
 export const slug = str => String(str).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0,48);
 export function readGuestFavorites(storage) {
