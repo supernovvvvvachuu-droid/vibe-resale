@@ -1,5 +1,7 @@
-import {validatedExternalUrl} from './link-policy.mjs?v=20261127-4';
-import {hasCurrentApproval} from './approval.mjs?v=20261127-4';
+import {validatedExternalUrl} from './link-policy.mjs?v=20261129-1';
+import {hasCurrentApproval} from './approval.mjs?v=20261129-1';
+import {readUserQuiz} from './user-quizzes.mjs?v=20261129-1';
+import {listingStyleFromBody} from './style-policy.mjs?v=20261129-1';
 
 // Match the whole attachment address, never a safe-looking prefix of another URL.
 export const photoPattern=/^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -29,7 +31,9 @@ export async function readListing(issue,categories=[],repository=repoPath()) {
   const title=issue.title.slice(8).trim();
   if(!title||!image||!url||!SELLER_HOSTS.has(url.hostname)||price===null||price>10000000)return null;
   if((fields['Описание']||'').length>5000||(fields['Размер']||'').length>100||(fields['Состояние']||'').length>300)return null;
-  const categoryIds=(Array.isArray(categories)?categories:[]).filter(c=>c&&typeof c.id==='string'&&(c.id===fields['Вайб']||c.name===fields['Вайб'])).map(c=>c.id);
+  const style=listingStyleFromBody(issue.body,Array.isArray(categories)?categories:[]);
+  if(!style)return null;
+  const categoryIds=[style];
   return {id:'seller-'+issue.number,kind:'item',title,price,image,externalUrl,categoryIds,marketplace:url.hostname,size:fields['Размер']||'Не указан',condition:fields['Состояние']||'Не указано',description:fields['Описание']||''};
 }
 export function repoPath() {
@@ -41,9 +45,9 @@ export function saleLink(){
   const params=new URLSearchParams({title:'Продам: название вещи',body:'### Цена\n\n1000\n\n### Фото\n\nПрикрепи сюда фото с устройства.\n\n### Объявление или контакт\n\nВставь прямую HTTPS-ссылку на вещь на Авито без параметров отслеживания или свой профиль https://t.me/…\n\n### Размер\n\nM\n\n### Вайб\n\ngrunge\n\n### Состояние\n\nХорошее\n\n### Описание\n\nОпиши вещь.'});
   return 'https://github.com/'+repoPath()+'/issues/new?'+params;
 }
-export async function sellerItems(categories){
-  const items=[],seen=new Set(),deadline=Date.now()+TOTAL_TIMEOUT,repository=repoPath();
-  const partial=message=>{items.warning=message;return items;};
+export async function communityContent(categories){
+  const content={items:[],quizzes:[]},seen=new Set(),deadline=Date.now()+TOTAL_TIMEOUT,repository=repoPath();
+  const partial=message=>{content.warning=message;return content;};
   for(let page=1;page<=MAX_PAGES;page++) {
     const remaining=deadline-Date.now();
     if(remaining<=0)return partial('Не все объявления успели загрузиться. Обнови страницу позже.');
@@ -62,15 +66,25 @@ export async function sellerItems(categories){
       ]);
       for(const issue of issues) {
         if(Date.now()>=deadline)return partial('Не все объявления успели загрузиться. Обнови страницу позже.');
-        // A malformed listing cannot discard otherwise valid listings.
-        let item;try{item=await readListing(issue,categories,repository);}catch{continue;}
-        if(item&&!seen.has(item.id)){seen.add(item.id);items.push(item);}
+        // One malformed publication cannot discard other approved content.
+        let item;
+        try{
+          if(typeof issue?.title!=='string')continue;
+          if(issue.title.startsWith('Продам: '))item=await readListing(issue,categories,repository);
+          else if(issue.title.startsWith('Тест: '))item=await readUserQuiz(issue,categories,repository);
+        }catch{continue;}
+        if(item&&!seen.has(item.id)){seen.add(item.id);content[item.kind==='quiz'?'quizzes':'items'].push(item);}
       }
-      if(issues.length<PAGE_SIZE)return items;
+      if(issues.length<PAGE_SIZE)return content;
     }catch {
-      if(items.length)return partial('Часть объявлений не загрузилась. Обнови страницу позже.');
+      if(content.items.length||content.quizzes.length)return partial('Часть публикаций не загрузилась. Обнови страницу позже.');
       throw Error(FAILURE);
     }finally{clearTimeout(timer);}
   }
   return partial('Показаны первые 1000 заявок. Остальные можно посмотреть в GitHub Issues.');
+}
+export async function sellerItems(categories){
+  const content=await communityContent(categories);
+  if(content.warning)content.items.warning=content.warning;
+  return content.items;
 }

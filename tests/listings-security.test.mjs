@@ -33,7 +33,12 @@ test('photo URLs cannot use a permitted prefix to hide another destination',asyn
 test('malformed issue values and ambiguous duplicate fields are rejected without throwing',async()=>{
   for(const issue of [null,[],{},listingWith({title:3}),listingWith({body:{}}),listingWith({number:0}),listingWith({number:'1'}),listingWith({pull_request:{}})])assert.equal(await readListing(issue,categories),null);
   assert.equal(await readListing(await approved(listingWith({body:listing().body+'\n\n### Цена\n\n2000'})),categories),null);
-  assert.equal((await readListing(await approved(listing()),[null,{name:'grunge'}])).categoryIds.length,0);
+  assert.equal(await readListing(await approved(listing()),[null,{name:'grunge'}]),null);
+});
+
+test('a reviewed listing requires an existing nonempty style',async()=>{
+  for(const style of ['', 'unknown-style'])assert.equal(await readListing(await approved(listing({'Вайб':style})),categories),null);
+  assert.deepEqual((await readListing(await approved(listing({'Вайб':'Гранж'})),categories)).categoryIds,['grunge']);
 });
 
 test('user text remains text and is escaped by the actual product card renderer',async()=>{

@@ -2,11 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { approvalLabel, hasCurrentApproval } from '../js/approval.mjs';
+import { quizIssueBody } from '../js/quiz-data.mjs';
 import { moderateIssue, reviewLabel, createGitHubAPI, GitHubRequestError } from '../scripts/moderation-core.mjs';
 
 const repository='supernovvvvvachuu-droid/vibe-resale';
 const copy=value=>JSON.parse(JSON.stringify(value));
-const issue=()=>({number:17,title:'Продам: Чёрная хлопковая рубашка',body:'### Цена\n\n900\n\n### Описание\n\nНастоящее описание с бирки.',state:'open',labels:[{name:'approved'}]});
+const issue=()=>({number:17,title:'Продам: Чёрная хлопковая рубашка',body:'### Цена\n\n900\n\n### Описание\n\nНастоящее описание с бирки.\n\n### Вайб\n\ngrunge',state:'open',labels:[{name:'approved'}]});
+function quizData(){return {
+  title:'Какой у тебя грандж?',description:'Локальный тест с вопросами о стиле и двумя разными результатами.',image:'./assets/grunge.jpg',categoryIds:['grunge'],topic:'style',
+  results:[{id:'dark',title:'Тёмный грандж',description:'Тебе близки тёмные оттенки, клетка и многослойная одежда.',categoryIds:['grunge']},{id:'soft',title:'Мягкий грандж',description:'Тебе близки светлые оттенки и спокойные многослойные образы.',categoryIds:['grunge']}],
+  questions:[1,2,3].map(number=>({id:'q'+number,text:'Какой образ тебе ближе сегодня? '+number,answers:[{text:'Чёрная рубашка в клетку',resultId:'dark'},{text:'Светлый мягкий кардиган',resultId:'soft'}]})),
+};}
+function quizIssue(){const data=quizData();return {...issue(),number:19,title:'Тест: '+data.title,body:quizIssueBody(data)};}
 function eventFor(action,snapshot=issue(),extra={}){return {action,repository:{full_name:repository},issue:copy(snapshot),sender:{login:'trusted-owner',type:'User'},label:{name:'approved'},...extra};}
 function fakeAPI(initial=issue(),{permission='admin',onGet,onEnsure,permissionError}={}){
   const state={issue:copy(initial),calls:[],gets:0};
@@ -115,6 +122,46 @@ test('permission failure leaves no inherited receipt and unrelated events do not
   assert.deepEqual(unrelated.state.calls,[]);
 });
 
+test('a manually reviewed canonical quiz receives a proof for its exact body',async()=>{
+  const original=quizIssue(),{api,state}=fakeAPI(original);
+  assert.equal((await moderateIssue({event:eventFor('labeled',original),repository,api})).action,'approved');
+  assert.equal(await hasCurrentApproval(state.issue,repository),true);
+  assert.equal(state.calls.find(call=>call[0]==='add')[2],reviewLabel(original,repository));
+});
+
+test('malformed quiz bodies, missing result references and misleading titles cannot be approved',async()=>{
+  const original=quizIssue();
+  const badReference=original.body.replace(/"resultId"\s*:\s*"dark"/,'"resultId": "missing-result"');
+  assert.notEqual(badReference,original.body);
+  for(const modified of [{...original,body:'Текст вместо проверяемого теста'},{...original,body:badReference},{...original,title:'Тест: Другое название'}]){
+    modified.labels.push({name:reviewLabel(modified,repository)});
+    const {api,state}=fakeAPI(modified);
+    assert.equal((await moderateIssue({event:eventFor('labeled',modified),repository,api})).action,'invalid');
+    assert.equal(state.calls.some(call=>call[0]==='add'),false);
+    assert.equal(await hasCurrentApproval(state.issue,repository),false);
+    assert.deepEqual(state.issue.labels,[]);
+  }
+});
+
+test('editing a quiz never reuses approval for the old questions',async()=>{
+  const original=quizIssue();original.labels.push({name:reviewLabel(original,repository)});
+  const modifiedData=quizData();modifiedData.questions[0].text='Изменённый вопрос требует новой проверки?';
+  const changed={...copy(original),body:quizIssueBody(modifiedData)};
+  assert.equal(await hasCurrentApproval(changed,repository),false);
+  const {api,state}=fakeAPI(changed);
+  assert.equal((await moderateIssue({event:eventFor('edited',changed),repository,api})).action,'invalidated');
+  assert.equal(state.issue.labels.length,0);
+  assert.equal(state.calls.some(call=>call[0]==='add'),false);
+});
+
+test('opening a quiz initializes the moderation label without publishing it',async()=>{
+  const original=quizIssue(),{api,state}=fakeAPI(original);
+  assert.equal((await moderateIssue({event:eventFor('opened',original),repository,api})).action,'invalidated');
+  assert.equal(state.calls.some(call=>call[0]==='ensureApproved'),true);
+  assert.equal(state.calls.some(call=>call[0]==='add'),false);
+  assert.deepEqual(state.issue.labels,[]);
+});
+
 test('API credentials are confined to the fixed GitHub API and response details never become errors',async()=>{
   const token='local-only-test-secret',calls=[];
   const api=createGitHubAPI(repository,token,{fetchImpl:async(url,options)=>{calls.push({url,options});return new Response(JSON.stringify({message:token+' internal details'}),{status:403});}});
@@ -146,4 +193,13 @@ test('workflow has only required permissions and executes pinned trusted code',a
   assert.match(workflow,/run: node scripts\/moderate-issues\.mjs/);
   assert.doesNotMatch(workflow,/\$\{\{[^\n]*(?:issue\.(?:body|title)|head\.ref|head_ref)/);
   assert.doesNotMatch(workflow,/npm install|npx |curl |wget /);
+});
+
+test('listing approval refuses missing, duplicate or unknown style fields',async()=>{
+  for(const body of ['### Цена\n\n900','### Вайб\n\nnot-a-real-style','### Вайб\n\ngrunge\n\n### Вайб\n\ngrunge']){
+    const snapshot={...issue(),body},context=fakeAPI(snapshot);
+    const result=await moderateIssue({event:eventFor('labeled',snapshot),repository,api:context.api});
+    assert.notEqual(result.action,'approved');assert.equal(context.state.calls.some(call=>call[0]==='add'),false);
+    assert.equal(await hasCurrentApproval(context.state.issue,repository),false);
+  }
 });

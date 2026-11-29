@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { listingStyleFromBody } from '../js/style-policy.mjs';
 import { APPROVED_LABEL, REVIEW_LABEL_PREFIX, approvalPayload } from '../js/approval.mjs';
+import { parseQuizIssueBody } from '../js/quiz-data.mjs';
 
 const WRITE_PERMISSIONS=new Set(['admin','maintain','write']);
+const TRUSTED_CATEGORIES=JSON.parse(readFileSync(new URL('../catalog.json',import.meta.url),'utf8')).categories;
 const REPOSITORY=/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/[a-z0-9_.-]{1,100}$/i;
 const LOGIN=/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i;
 const MAX_RESPONSE_BYTES=524288;
@@ -77,6 +81,16 @@ function assertCurrentIssue(issue,number,repository){
   approvalPayload(issue,repository);names(issue);
 }
 function matchesSnapshot(current,snapshot,repository){return current.state==='open'&&names(current).includes(APPROVED_LABEL)&&approvalPayload(current,repository)===approvalPayload(snapshot,repository);}
+function submissionKind(snapshot){return snapshot.title.startsWith('Продам: ')?'listing':snapshot.title.startsWith('Тест: ')?'quiz':null;}
+function validSubmission(snapshot){
+  const kind=submissionKind(snapshot);
+  if(kind==='listing')return listingStyleFromBody(snapshot.body,TRUSTED_CATEGORIES)!==null;
+  if(kind!=='quiz')return false;
+  try{
+    const data=parseQuizIssueBody(snapshot.body,TRUSTED_CATEGORIES);
+    return snapshot.title==='Тест: '+data.title;
+  }catch{return false;}
+}
 
 export async function moderateIssue({event,repository,api}){
   if(!event||!REPOSITORY.test(repository)||event.repository?.full_name?.toLowerCase()!==repository.toLowerCase())throw new Error('Invalid moderation event.');
@@ -89,7 +103,7 @@ export async function moderateIssue({event,repository,api}){
   const current=await api.getIssue(snapshot.number);assertCurrentIssue(current,snapshot.number,repository);
   if(['opened','edited','reopened','closed'].includes(action)){
     await invalidate(api,current);
-    if(action==='opened'&&snapshot.title.startsWith('Продам: '))await api.ensureApprovedLabel();
+    if(action==='opened'&&submissionKind(snapshot))await api.ensureApprovedLabel();
     return {action:'invalidated'};
   }
   if(action==='unlabeled'){
@@ -109,7 +123,10 @@ export async function moderateIssue({event,repository,api}){
   }
   // Proof must refer to the exact text the moderator saw in the label event,
   // never to a newer body fetched after the author made another edit.
-  if(!snapshot.title.startsWith('Продам: ')||!matchesSnapshot(current,snapshot,repository)){
+  if(!validSubmission(snapshot)){
+    await invalidate(api,current);return {action:'invalid'};
+  }
+  if(!matchesSnapshot(current,snapshot,repository)){
     await invalidate(api,current);return {action:'stale'};
   }
   const proof=reviewLabel(snapshot,repository);

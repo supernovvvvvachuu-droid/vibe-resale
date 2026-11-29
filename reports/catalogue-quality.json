@@ -1,0 +1,83 @@
+{
+  "inventory": 16,
+  "demoItems": 8,
+  "styled": 16,
+  "styleCoveragePercent": 100,
+  "confirmedPrices": 16,
+  "unconfirmedPrices": 0,
+  "affordable": 16,
+  "budgetLimitRUB": 3000,
+  "affordablePercent": 100,
+  "styleCoveragePass": true,
+  "budgetPass": true,
+  "thresholds": {
+    "stylePrecisionMinPercent": 70,
+    "stylePrecisionIdealPercent": 90,
+    "styleCoverageMinPercent": 90,
+    "styleCoverageIdealPercent": 100,
+    "budgetMinPercent": 50,
+    "budgetIdealPercent": 80
+  },
+  "tagFilterConsistencyPercent": 100,
+  "visualStylePrecision": {
+    "status": "preliminary-editorial-photo-assessment",
+    "scope": "Текущие реальные вещи в файлах каталога; без демо и будущих заявок.",
+    "reviewedAt": "2026-11-29",
+    "independentUserStudy": false,
+    "curationAssisted": true,
+    "assessedPairs": 17,
+    "totalPairs": 17,
+    "clearMatches": 16,
+    "overallPercent": 94.12,
+    "worstPopulatedStylePercent": 80,
+    "preliminaryPass": true,
+    "clearVisualCoveragePercent": 93.75,
+    "perStyle": [
+      {
+        "categoryId": "dark-academia",
+        "returned": 2,
+        "assessed": 2,
+        "clearMatches": 2,
+        "precisionPercent": 100
+      },
+      {
+        "categoryId": "y2k",
+        "returned": 5,
+        "assessed": 5,
+        "clearMatches": 4,
+        "precisionPercent": 80
+      },
+      {
+        "categoryId": "streetwear",
+        "returned": 1,
+        "assessed": 1,
+        "clearMatches": 1,
+        "precisionPercent": 100
+      },
+      {
+        "categoryId": "mcbling",
+        "returned": 1,
+        "assessed": 1,
+        "clearMatches": 1,
+        "precisionPercent": 100
+      },
+      {
+        "categoryId": "minimal",
+        "returned": 4,
+        "assessed": 4,
+        "clearMatches": 4,
+        "precisionPercent": 100
+      },
+      {
+        "categoryId": "casual",
+        "returned": 4,
+        "assessed": 4,
+        "clearMatches": 4,
+        "precisionPercent": 100
+      }
+    ],
+    "note": "Спорные соответствия считаются ошибкой. Это предварительная редакционная оценка фото, не независимый пользовательский эксперимент. При изменении фотографий требуется новая оценка; метод в docs/STYLE-REVIEW.md."
+  },
+  "concept": "Тест → подбор по тегам → реальные карточки товаров → переход на Авито. Публикация через подачу и ручную проверку.",
+  "purchaseLinksPending": 16
+}

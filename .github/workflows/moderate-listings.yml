@@ -1,4 +1,4 @@
-name: Moderate seller listings
+name: Moderate community submissions
 
 on:
   issues:

@@ -1,0 +1,476 @@
+{
+  "reviewedAt": "2026-11-29",
+  "method": "Preliminary editorial photo assessment after curation of all 16 real covers; all 24 real/demo covers were opened using view_image. One reviewer supplied the curation recommendations and then recorded pair judgments against explicit visual rubrics. This is curation-assisted agreement, not a blinded independent acceptance test, external user study, or guarantee of future search performance.",
+  "scope": {
+    "ownerItems": 16,
+    "demoItems": 8,
+    "coversViewed": 24
+  },
+  "grungeExactOwnerMatches": [],
+  "items": [
+    {
+      "id": "owner-brown-bomber",
+      "primary": "casual",
+      "secondary": [],
+      "confidence": "clear-broad-category",
+      "reason": "Clear everyday Casual garment. Cropped brown suede-look blouson and wide collar fit broad 2000s casual; silhouette also spans other eras. Owner archive supports Y2K, but cover alone does not date it. A specific era is not required or claimed by the approved Casual tag.",
+      "previousProposedPrimary": "y2k",
+      "categoryIds": [
+        "casual"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "casual",
+          "judgment": "match",
+          "match": true,
+          "reason": "Clear everyday Casual garment. Cropped brown suede-look blouson and wide collar fit broad 2000s casual; silhouette also spans other eras. Owner archive supports Y2K, but cover alone does not date it. A specific era is not required or claimed by the approved Casual tag."
+        }
+      ],
+      "coverImage": "./images/products/brown-bomber/01.webp",
+      "coverSha256": "684e799cb764fef8fee0f18d10655203d39e03eb69b88a638dff982e2b628a5b"
+    },
+    {
+      "id": "owner-black-cardigan",
+      "primary": "minimal",
+      "secondary": [],
+      "confidence": "clear",
+      "reason": "Plain black fine-rib V-neck button cardigan. Dark Academia is a styling use, not a distinctive item-level cue.",
+      "categoryIds": [
+        "minimal"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "minimal",
+          "judgment": "match",
+          "match": true,
+          "reason": "Plain black fine-rib V-neck button cardigan. Dark Academia is a styling use, not a distinctive item-level cue."
+        }
+      ],
+      "coverImage": "./images/products/black-cardigan/01.webp",
+      "coverSha256": "307aa49f3daaee98446da63855a6509cfe8376fe7d4386e33423b140b2e83efe"
+    },
+    {
+      "id": "owner-black-off-shoulder",
+      "primary": "casual",
+      "secondary": [],
+      "confidence": "clear-broad-category",
+      "reason": "Clear everyday Casual garment. Black off-shoulder ruffle top fits broad 2000s casual, supported by owner archive; the cut is not exclusive to Y2K. A specific era is not required or claimed by the approved Casual tag.",
+      "previousProposedPrimary": "y2k",
+      "categoryIds": [
+        "casual"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "casual",
+          "judgment": "match",
+          "match": true,
+          "reason": "Clear everyday Casual garment. Black off-shoulder ruffle top fits broad 2000s casual, supported by owner archive; the cut is not exclusive to Y2K. A specific era is not required or claimed by the approved Casual tag."
+        }
+      ],
+      "coverImage": "./images/products/black-off-shoulder/01.webp",
+      "coverSha256": "8690ea2c04ce0369a752a4bedb251bba9a6eed618eab1d13005277abe3be7a7c"
+    },
+    {
+      "id": "owner-grey-lace-up",
+      "primary": "casual",
+      "secondary": [],
+      "confidence": "clear-broad-category",
+      "reason": "Clear everyday Casual garment. Fitted ribbed grey tunic with lace-up neckline fits 2000s casual. Soft Grunge-compatible as a layer, but no clear distressing, rough texture or subcultural graphic. A specific era is not required or claimed by the approved Casual tag.",
+      "previousProposedPrimary": "y2k",
+      "categoryIds": [
+        "casual"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "casual",
+          "judgment": "match",
+          "match": true,
+          "reason": "Clear everyday Casual garment. Fitted ribbed grey tunic with lace-up neckline fits 2000s casual. Soft Grunge-compatible as a layer, but no clear distressing, rough texture or subcultural graphic. A specific era is not required or claimed by the approved Casual tag."
+        }
+      ],
+      "coverImage": "./images/products/grey-lace-up/01.webp",
+      "coverSha256": "161fc0e151a0d374a38b05ca544f8692f05b472ebc2916fdd1f209217c82810d"
+    },
+    {
+      "id": "owner-grey-bandeau",
+      "primary": "minimal",
+      "secondary": [],
+      "confidence": "clear",
+      "reason": "Plain grey ribbed strapless top with an uncluttered silhouette. Y2K styling is plausible but unnecessary for exact retrieval.",
+      "categoryIds": [
+        "minimal"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "minimal",
+          "judgment": "match",
+          "match": true,
+          "reason": "Plain grey ribbed strapless top with an uncluttered silhouette. Y2K styling is plausible but unnecessary for exact retrieval."
+        }
+      ],
+      "coverImage": "./images/products/grey-bandeau/01.webp",
+      "coverSha256": "188bfeba8f481e8264c16298b95224e988e0e63cff8e00c4271edf469850a7dd"
+    },
+    {
+      "id": "owner-beige-skort",
+      "primary": "minimal",
+      "secondary": [],
+      "confidence": "clear",
+      "reason": "Solid beige wrap-panel skort with clean lines and little decoration.",
+      "categoryIds": [
+        "minimal"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "minimal",
+          "judgment": "match",
+          "match": true,
+          "reason": "Solid beige wrap-panel skort with clean lines and little decoration."
+        }
+      ],
+      "coverImage": "./images/products/beige-skort/01.webp",
+      "coverSha256": "5afbcb311f85029b6d921e57c847041ed4b316a2ba8585f81faeed77fb8f2d5d"
+    },
+    {
+      "id": "owner-blue-mini-skirt",
+      "primary": "casual",
+      "secondary": [],
+      "confidence": "clear-broad-category",
+      "reason": "Clear everyday Casual garment. Short blue skirt with broad waistband and offset button row fits archive 2000s casual; the cover alone does not establish a specific era. A specific era is not required or claimed by the approved Casual tag.",
+      "previousProposedPrimary": "y2k",
+      "categoryIds": [
+        "casual"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "casual",
+          "judgment": "match",
+          "match": true,
+          "reason": "Clear everyday Casual garment. Short blue skirt with broad waistband and offset button row fits archive 2000s casual; the cover alone does not establish a specific era. A specific era is not required or claimed by the approved Casual tag."
+        }
+      ],
+      "coverImage": "./images/products/blue-mini-skirt/01.webp",
+      "coverSha256": "37330449906b335397bc76bad085d5e5f973449bbeab9c26a39b56bd564b5535"
+    },
+    {
+      "id": "owner-black-beaded-dress",
+      "primary": "y2k",
+      "secondary": [
+        "mcbling"
+      ],
+      "confidence": "clear",
+      "reason": "Strappy fitted mini with asymmetric silver bead fringe has visible 2000s party and decorative sparkle cues.",
+      "categoryIds": [
+        "y2k",
+        "mcbling"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "y2k",
+          "judgment": "match",
+          "match": true,
+          "reason": "Strappy fitted mini with asymmetric silver bead fringe has visible 2000s party and decorative sparkle cues."
+        },
+        {
+          "categoryId": "mcbling",
+          "judgment": "match",
+          "match": true,
+          "reason": "Strappy fitted mini with asymmetric silver bead fringe has visible 2000s party and decorative sparkle cues."
+        }
+      ],
+      "coverImage": "./images/products/black-beaded-dress/01.webp",
+      "coverSha256": "62dcb41b9d6a8152c94637ab6425452a4f900441a8013e2b705a99e6d2362290"
+    },
+    {
+      "id": "owner-black-blue-floral-top",
+      "primary": "y2k",
+      "secondary": [],
+      "confidence": "clear",
+      "reason": "Asymmetric one-shoulder fitted top with turquoise surf-style floral graphic and small wave logo.",
+      "categoryIds": [
+        "y2k"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "y2k",
+          "judgment": "match",
+          "match": true,
+          "reason": "Asymmetric one-shoulder fitted top with turquoise surf-style floral graphic and small wave logo."
+        }
+      ],
+      "coverImage": "./images/products/black-blue-floral-top/01.webp",
+      "coverSha256": "5b48039f551aaaf16cd64ab095101398e06b98936be00ea8293a493d6fb6db5e"
+    },
+    {
+      "id": "owner-black-graphic-longsleeve",
+      "primary": "y2k",
+      "secondary": [],
+      "confidence": "clear",
+      "reason": "Fitted black long sleeve with tie neckline and colorful abstract ribbon decoration. Its clean finish does not by itself justify Grunge.",
+      "categoryIds": [
+        "y2k"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "y2k",
+          "judgment": "match",
+          "match": true,
+          "reason": "Fitted black long sleeve with tie neckline and colorful abstract ribbon decoration. Its clean finish does not by itself justify Grunge."
+        }
+      ],
+      "coverImage": "./images/products/black-graphic-longsleeve/01.webp",
+      "coverSha256": "def60f138d38220ca1f5949403acd10ea8a983993360e62a65055012682d6edf"
+    },
+    {
+      "id": "owner-camo-layered-jacket",
+      "primary": "streetwear",
+      "secondary": [],
+      "confidence": "clear",
+      "reason": "Loose camouflage utility jacket with graphic patches and layered hoodie directly supports Streetwear. Camo alone is not Grunge, and a specific era is not necessary for this tag.",
+      "categoryIds": [
+        "streetwear"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "streetwear",
+          "judgment": "match",
+          "match": true,
+          "reason": "Loose camouflage utility jacket with graphic patches and layered hoodie directly supports Streetwear. Camo alone is not Grunge, and a specific era is not necessary for this tag."
+        }
+      ],
+      "coverImage": "./images/products/camo-layered-jacket/01.webp",
+      "coverSha256": "cd108a2f2af91756737a20ffeae62595e40389a4aed88eee58322d9e31ca9c8c"
+    },
+    {
+      "id": "owner-plaid-wrap-skirt",
+      "primary": "dark-academia",
+      "secondary": [],
+      "confidence": "clear",
+      "reason": "Earth-tone tartan, tailored short wrap silhouette and side bow support preppy academic styling. Clean bow treatment is a weaker Grunge cue.",
+      "categoryIds": [
+        "dark-academia"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "dark-academia",
+          "judgment": "match",
+          "match": true,
+          "reason": "Earth-tone tartan, tailored short wrap silhouette and side bow support preppy academic styling. Clean bow treatment is a weaker Grunge cue."
+        }
+      ],
+      "coverImage": "./images/products/plaid-wrap-skirt/01.webp",
+      "coverSha256": "f07c8936bcf2648849f8efadf7cb9934e4d8cddf1618a50d90487f392e9801cf"
+    },
+    {
+      "id": "owner-denim-capri",
+      "primary": "y2k",
+      "secondary": [],
+      "confidence": "clear",
+      "reason": "Washed low-rise-looking denim capri with contrast plaid patch and distressed detail has visible 2000s casual cues.",
+      "categoryIds": [
+        "y2k"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "y2k",
+          "judgment": "match",
+          "match": true,
+          "reason": "Washed low-rise-looking denim capri with contrast plaid patch and distressed detail has visible 2000s casual cues."
+        }
+      ],
+      "coverImage": "./images/products/denim-capri/01.webp",
+      "coverSha256": "168d8791678d12990bf8bca2a93bbe5847478b77b29f1c5b94c7ef2b7359fdcd"
+    },
+    {
+      "id": "owner-mustard-shorts",
+      "primary": "minimal",
+      "secondary": [],
+      "confidence": "clear-broad-category",
+      "reason": "Plain solid-color five-pocket shorts with cuffed hem and no decorative print. Minimal here means a clean simple garment; color is allowed. Mustard alone is insufficient to establish Indie Kid or a 1970s date.",
+      "categoryIds": [
+        "minimal"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "minimal",
+          "judgment": "match",
+          "match": true,
+          "reason": "Plain solid-color five-pocket shorts with cuffed hem and no decorative print. Minimal here means a clean simple garment; color is allowed. Mustard alone is insufficient to establish Indie Kid or a 1970s date."
+        }
+      ],
+      "coverImage": "./images/products/mustard-shorts/01.webp",
+      "coverSha256": "809e7c6bea2b31055f7db2b50eb8c0ef8e3233cb34e0fed2af2a90f0ebc37a28"
+    },
+    {
+      "id": "owner-snakeskin-shorts",
+      "primary": "y2k",
+      "secondary": [],
+      "confidence": "borderline",
+      "reason": "Short grey snake-print denim fits broad Y2K/rock nightlife styling, supported by owner archive. Animal print alone does not make it Grunge; Indie Sleaze would be a more precise optional future style than generic Indie.",
+      "categoryIds": [
+        "y2k"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "y2k",
+          "judgment": "ambiguous",
+          "match": null,
+          "reason": "Short grey snake-print denim fits broad Y2K/rock nightlife styling, supported by owner archive. Animal print alone does not make it Grunge; Indie Sleaze would be a more precise optional future style than generic Indie."
+        }
+      ],
+      "coverImage": "./images/products/snakeskin-shorts/01.webp",
+      "coverSha256": "61490385f78cdc777a2aa0535071f7e9e7da427536346aac8db45a59778c8ea2"
+    },
+    {
+      "id": "owner-black-pleated-skirt",
+      "primary": "dark-academia",
+      "secondary": [],
+      "confidence": "clear",
+      "reason": "Black pleated preppy skirt with narrow plaid hem insert. Soft Grunge is an outfit possibility, but the item alone reads school/preppy.",
+      "categoryIds": [
+        "dark-academia"
+      ],
+      "evaluations": [
+        {
+          "categoryId": "dark-academia",
+          "judgment": "match",
+          "match": true,
+          "reason": "Black pleated preppy skirt with narrow plaid hem insert. Soft Grunge is an outfit possibility, but the item alone reads school/preppy."
+        }
+      ],
+      "coverImage": "./images/products/black-pleated-skirt/01.webp",
+      "coverSha256": "2e8b3e14ae4e1b9c5ef953813fe9774a06b1c958a622b42d7293401654deb5aa"
+    }
+  ],
+  "demoReview": [
+    {
+      "id": "leather-jacket",
+      "safeTags": [
+        "punk",
+        "goth"
+      ],
+      "issue": "Photo shows a black biker jacket; remaining broad tags are contextual. No era can be established."
+    },
+    {
+      "id": "lace-top",
+      "safeTags": [],
+      "issue": "Cover shows a clothing rack, not a single verifiable lace top. Needs an actual item cover before exact-style validation."
+    },
+    {
+      "id": "plaid-skirt",
+      "safeTags": [
+        "dark-academia"
+      ],
+      "issue": "Photo shows a long plaid skirt with walking shoes. Emo/Scene are unsupported by this image; Grunge is contextual."
+    },
+    {
+      "id": "platform-boots",
+      "safeTags": [
+        "minimal"
+      ],
+      "issue": "Image shows sleek pointed heeled ankle boots, not platforms. Goth/Emo/Gyaru are not established by black alone."
+    },
+    {
+      "id": "velvet-dress",
+      "safeTags": [
+        "cottagecore"
+      ],
+      "issue": "Image shows a light floral wrap dress, not velvet. Romantic floral styling is clear; Balletcore is unsupported."
+    },
+    {
+      "id": "denim-bag",
+      "safeTags": [
+        "punk",
+        "scene"
+      ],
+      "issue": "DIY denim tote with safety pins and bright graphic patches; these visible features support Punk and Scene better than six generic tags."
+    },
+    {
+      "id": "knit-cardigan",
+      "safeTags": [],
+      "issue": "Cover is the same plaid skirt image as plaid-skirt, not a cardigan. Exact-style validation would evaluate the wrong item."
+    },
+    {
+      "id": "silver-necklace",
+      "safeTags": [
+        "minimal"
+      ],
+      "issue": "Image shows delicate gold-tone layered chains, not a visible silver statement accessory. Gyaru/McBling/Sagging are unsupported."
+    }
+  ],
+  "acceptance": {
+    "precision": "Preliminary curation-assisted editorial photo agreement is 16 clear / 17 reviewed item-category pairs = 94.1%, ambiguous counted as failure; weakest populated style is Y2K 4/5 = 80%. This meets 70% on this tiny reviewed proposal only. Final search precision requires review of actual query results by an independent reviewer, at least 10 when available or all small sets. Target 90% remains unmet for Y2K.",
+    "coverage": "All 16 proposed owner records have at least one existing category after adding legitimate Casual and Minimal. Structural proposed coverage is 16/16. Strict visually clear coverage is 15/16 = 93.75% because the sole Snakeskin Shorts→Y2K pair is ambiguous. Both pass 90%, but only structural proposed coverage reaches 100%.",
+    "budget": "Real items with user-confirmed price <= 3000 RUB / all real items. Require at least 50%. Confirmed prices are supplied by the root task; this photo review does not independently verify price entry."
+  },
+  "rubrics": {
+    "casual": "Simple everyday clothing: jackets, relaxed tops and practical short skirts. No claim about a specific era or subculture.",
+    "minimal": "Clean, simple silhouette; solid color; little decoration. Color is permitted; neutrality and beige are not requirements.",
+    "y2k": "Visible combination of 2000s casual/party cues, such as asymmetric fitted surf graphic tops, decorative tie/ribbon fitted tops, washed patched capri denim or embellished strappy mini party dresses. A single animal print is ambiguous.",
+    "mcbling": "Visible sparkle or metallic bead decoration on a fitted 2000s-style party silhouette.",
+    "streetwear": "Practical urban layering, relaxed silhouette, utility pockets/hoodie and graphic military cues.",
+    "dark-academia": "Tailored preppy/school silhouettes with earthy tartan or structured pleats and restrained dark palette.",
+    "grunge": "Combination of worn/distressed or rough fabrics, relaxed layers, faded/flannel/rock references and anti-polished proportions. Black, plaid or camouflage alone is insufficient."
+  },
+  "editorialAssessment": {
+    "status": "preliminary-editorial-photo-assessment",
+    "curationAssisted": true,
+    "independentBlindedReview": false,
+    "userStudy": false,
+    "itemCount": 16,
+    "pairCount": 17,
+    "clearMatches": 16,
+    "ambiguous": 1,
+    "nonMatches": 0,
+    "strictAgreement": 0.9411764705882353,
+    "strictAgreementPercent": 94.1,
+    "perStyle": [
+      {
+        "categoryId": "casual",
+        "clearMatches": 4,
+        "returned": 4,
+        "ambiguous": 0,
+        "strictAgreementPercent": 100
+      },
+      {
+        "categoryId": "minimal",
+        "clearMatches": 4,
+        "returned": 4,
+        "ambiguous": 0,
+        "strictAgreementPercent": 100
+      },
+      {
+        "categoryId": "y2k",
+        "clearMatches": 4,
+        "returned": 5,
+        "ambiguous": 1,
+        "strictAgreementPercent": 80
+      },
+      {
+        "categoryId": "mcbling",
+        "clearMatches": 1,
+        "returned": 1,
+        "ambiguous": 0,
+        "strictAgreementPercent": 100
+      },
+      {
+        "categoryId": "streetwear",
+        "clearMatches": 1,
+        "returned": 1,
+        "ambiguous": 0,
+        "strictAgreementPercent": 100
+      },
+      {
+        "categoryId": "dark-academia",
+        "clearMatches": 2,
+        "returned": 2,
+        "ambiguous": 0,
+        "strictAgreementPercent": 100
+      }
+    ],
+    "zeroResultStyles": [
+      "grunge"
+    ],
+    "limitation": "Very small style sets (1–5 items), evaluated with knowledge of proposed curation. Final rendered query output and a blinded reviewer remain separate acceptance steps. These percentages describe only the recorded judgments on this inventory."
+  }
+}
