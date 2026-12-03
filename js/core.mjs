@@ -1,4 +1,4 @@
-import { cottonPercent, materialPercent, MATERIALS } from './materials.mjs?v=20261129-1';
+import { cottonPercent, materialPercent, MATERIALS } from './materials.mjs?v=20261204-1';
 export const escapeHTML = (value = '') => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const money = value => Number.isFinite(value)&&value>0?new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(value):'Цена уточняется';
 // Allow bundled raster paths and canonical GitHub attachments; moderators review content.

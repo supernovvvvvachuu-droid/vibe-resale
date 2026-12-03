@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { approvalLabel, hasCurrentApproval } from '../js/approval.mjs';
 import { quizIssueBody } from '../js/quiz-data.mjs';
+import { categoryIssueBody } from '../js/category-data.mjs';
 import { moderateIssue, reviewLabel, createGitHubAPI, GitHubRequestError } from '../scripts/moderation-core.mjs';
 
 const repository='supernovvvvvachuu-droid/vibe-resale';
@@ -15,9 +16,10 @@ function quizData(){return {
 };}
 function quizIssue(){const data=quizData();return {...issue(),number:19,title:'Тест: '+data.title,body:quizIssueBody(data)};}
 function eventFor(action,snapshot=issue(),extra={}){return {action,repository:{full_name:repository},issue:copy(snapshot),sender:{login:'trusted-owner',type:'User'},label:{name:'approved'},...extra};}
-function fakeAPI(initial=issue(),{permission='admin',onGet,onEnsure,permissionError}={}){
+function fakeAPI(initial=issue(),{permission='admin',onGet,onEnsure,permissionError,approvedIssues=[]}={}){
   const state={issue:copy(initial),calls:[],gets:0};
   const api={
+    async listApprovedIssues(page){state.calls.push(['listApproved',page]);return copy(approvedIssues.slice((page-1)*100,page*100));},
     async getIssue(number){state.calls.push(['getIssue',number]);state.gets++;if(onGet)onGet(state);return copy(state.issue);},
     async getPermission(login){state.calls.push(['permission',login]);if(permissionError)throw permissionError;return permission;},
     async removeLabel(number,name){state.calls.push(['remove',number,name]);state.issue.labels=state.issue.labels.filter(label=>(typeof label==='string'?label:label.name)!==name);},
@@ -202,4 +204,115 @@ test('listing approval refuses missing, duplicate or unknown style fields',async
     assert.notEqual(result.action,'approved');assert.equal(context.state.calls.some(call=>call[0]==='add'),false);
     assert.equal(await hasCurrentApproval(context.state.issue,repository),false);
   }
+});
+
+const proposedVibe=()=>({name:'Fairy grunge',slug:'fairy-grunge',description:'Природные оттенки, фактурные ткани и многослойная винтажная одежда.'});
+function categoryIssue(number=31,data=proposedVibe()){
+  return {...issue(),number,title:'Вайб: '+data.name,body:categoryIssueBody(data)};
+}
+async function reviewedCategory(number=31,data=proposedVibe()){
+  const value=categoryIssue(number,data);value.labels.push({name:await approvalLabel(value,repository)});return value;
+}
+
+test('a manually approved category receives an exact proof and edits revoke it',async()=>{
+  const original=categoryIssue(),context=fakeAPI(original);
+  assert.equal((await moderateIssue({event:eventFor('labeled',original),repository,api:context.api})).action,'approved');
+  assert.equal(await hasCurrentApproval(context.state.issue,repository),true);
+  const changed={...context.state.issue,body:original.body+'\n'};
+  assert.equal(await hasCurrentApproval(changed,repository),false);
+  const edited=fakeAPI(changed);
+  assert.equal((await moderateIssue({event:eventFor('edited',changed),repository,api:edited.api})).action,'invalidated');
+  assert.deepEqual(edited.state.issue.labels,[]);
+  const opened=fakeAPI(original);
+  assert.equal((await moderateIssue({event:eventFor('opened',original),repository,api:opened.api})).action,'invalidated');
+  assert.ok(opened.state.calls.some(call=>call[0]==='ensureApproved'));
+  for(const permission of ['read','triage','none']){
+    const denied=fakeAPI(original,{permission});
+    assert.equal((await moderateIssue({event:eventFor('labeled',original),repository,api:denied.api})).action,'unauthorized');
+    assert.deepEqual(denied.state.issue.labels,[]);
+  }
+});
+
+test('category approval rejects malformed data, misleading titles and existing style collisions',async()=>{
+  const reviewed=await reviewedCategory();
+  for(const original of [
+    {...categoryIssue(),body:'Название без проверяемой структуры.'},
+    {...categoryIssue(),title:'Вайб: Другое название'},
+    categoryIssue(32,{...proposedVibe(),slug:'grunge'}),
+    categoryIssue(32),
+    categoryIssue(32,{...proposedVibe(),name:' FAIRY GRUNGE ',slug:'another-fairy'}),
+  ]){
+    const context=fakeAPI(original,{approvedIssues:[reviewed]});
+    assert.equal((await moderateIssue({event:eventFor('labeled',original),repository,api:context.api})).action,'invalid');
+    assert.deepEqual(context.state.issue.labels,[]);
+  }
+  const self=await reviewedCategory();
+  const selfContext=fakeAPI(self,{approvedIssues:[self]});
+  assert.equal((await moderateIssue({event:eventFor('labeled',self),repository,api:selfContext.api})).action,'approved');
+});
+
+test('approved community styles are usable in subsequent seller listings and quiz results',async()=>{
+  const category=await reviewedCategory(),listing={...issue(),body:issue().body.replace('grunge','fairy-grunge')};
+  const quiz=quizData();quiz.categoryIds=['fairy-grunge'];for(const result of quiz.results)result.categoryIds=['fairy-grunge'];
+  const quizSnapshot={...quizIssue(),body:quizIssueBody(quiz)};
+  for(const snapshot of [listing,quizSnapshot]){
+    const allowed=fakeAPI(snapshot,{approvedIssues:[category]});
+    assert.equal((await moderateIssue({event:eventFor('labeled',snapshot),repository,api:allowed.api})).action,'approved');
+    assert.equal(await hasCurrentApproval(allowed.state.issue,repository),true);
+    for(const badCategory of [{...category,labels:['approved']},{...category,body:category.body+'\n'},{...category,state:'closed'}]){
+      const denied=fakeAPI(snapshot,{approvedIssues:[badCategory]});
+      assert.equal((await moderateIssue({event:eventFor('labeled',snapshot),repository,api:denied.api})).action,'invalid');
+      assert.deepEqual(denied.state.issue.labels,[]);
+    }
+  }
+});
+
+test('incomplete or unavailable approved category sources fail closed during moderation',async()=>{
+  const snapshot=categoryIssue();
+  for(const list of [
+    async()=>{throw new Error('Temporary source failure');},
+    async()=>({message:'unexpected data'}),
+    async()=>Array.from({length:100},(_,index)=>({number:index+1,title:'Other issue'})),
+  ]){
+    const context=fakeAPI(snapshot);let pages=0;
+    context.api.listApprovedIssues=async page=>{pages++;return list(page);};
+    await assert.rejects(moderateIssue({event:eventFor('labeled',snapshot),repository,api:context.api}),/Approved categories are unavailable/);
+    assert.ok(pages<=10);assert.deepEqual(context.state.issue.labels,[]);
+    assert.equal(context.state.calls.some(call=>call[0]==='add'),false);
+  }
+});
+
+test('approved Issues lookup stays on the fixed GitHub API and has strict page bounds',async()=>{
+  const calls=[];
+  const api=createGitHubAPI(repository,'local-only-test-token',{fetchImpl:async(url,options)=>{calls.push({url,options});return new Response('[]',{status:200});}});
+  assert.deepEqual(await api.listApprovedIssues(2),[]);
+  assert.equal(calls[0].url,`https://api.github.com/repos/${repository}/issues?state=open&labels=approved&per_page=100&page=2`);
+  assert.equal(calls[0].options.redirect,'error');assert.equal(calls[0].options.method,'GET');
+  for(const page of [0,11,-1,'1','../other',1.5])assert.throws(()=>api.listApprovedIssues(page));
+  assert.equal(calls.length,1);
+});
+
+test('approved pages accept ordinary large quiz batches while single responses retain the smaller limit',async()=>{
+  const data=quizData();data.description='x'.repeat(2000);for(const result of data.results)result.description='x'.repeat(2000);
+  const body=quizIssueBody(data);
+  const records=Array.from({length:60},(_,index)=>{
+    const snapshot={...quizIssue(),number:200+index,body};
+    snapshot.labels.push({name:reviewLabel(snapshot,repository)});return snapshot;
+  });
+  const json=JSON.stringify(records),bytes=new TextEncoder().encode(json).byteLength;
+  assert.ok(bytes>524288&&bytes<8*1024*1024);
+  const api=createGitHubAPI(repository,'local-only-test-token',{fetchImpl:async()=>new Response(json,{status:200})});
+  assert.deepEqual(await api.listApprovedIssues(1),records);
+  await assert.rejects(api.getIssue(17),/GitHub response is too large/);
+});
+
+test('an oversized approved page is rejected and cannot leave the current submission approved',async()=>{
+  const json=JSON.stringify([{body:'x'.repeat(8*1024*1024)}]);
+  const source=createGitHubAPI(repository,'local-only-test-token',{fetchImpl:async()=>new Response(json,{status:200})});
+  await assert.rejects(source.listApprovedIssues(1),/GitHub response is too large/);
+  const context=fakeAPI(categoryIssue());
+  context.api.listApprovedIssues=page=>source.listApprovedIssues(page);
+  await assert.rejects(moderateIssue({event:eventFor('labeled',categoryIssue()),repository,api:context.api}),/Approved categories are unavailable/);
+  assert.deepEqual(context.state.issue.labels,[]);
+  assert.equal(context.state.calls.some(call=>call[0]==='add'),false);
 });

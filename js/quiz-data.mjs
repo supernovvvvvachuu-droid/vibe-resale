@@ -1,4 +1,4 @@
-import {safeImagePath} from './core.mjs?v=20261129-1';
+import {safeImagePath} from './core.mjs?v=20261204-1';
 
 const MAX_BODY=65536;
 const MARKER='\n### Данные теста для сайта\n<!-- vibe-resale-quiz:v1 -->\n```json\n';

@@ -1,7 +1,8 @@
-import {validatedExternalUrl} from './link-policy.mjs?v=20261129-1';
-import {hasCurrentApproval} from './approval.mjs?v=20261129-1';
-import {readUserQuiz} from './user-quizzes.mjs?v=20261129-1';
-import {listingStyleFromBody} from './style-policy.mjs?v=20261129-1';
+import {validatedExternalUrl} from './link-policy.mjs?v=20261204-1';
+import {hasCurrentApproval} from './approval.mjs?v=20261204-1';
+import {readUserQuiz} from './user-quizzes.mjs?v=20261204-1';
+import {resolveUserCategories} from './user-categories.mjs?v=20261204-1';
+import {listingStyleFromBody} from './style-policy.mjs?v=20261204-1';
 
 // Match the whole attachment address, never a safe-looking prefix of another URL.
 export const photoPattern=/^https:\/\/github\.com\/user-attachments\/assets\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -46,15 +47,29 @@ export function saleLink(){
   return 'https://github.com/'+repoPath()+'/issues/new?'+params;
 }
 export async function communityContent(categories){
-  const content={items:[],quizzes:[]},seen=new Set(),deadline=Date.now()+TOTAL_TIMEOUT,repository=repoPath();
-  const partial=message=>{content.warning=message;return content;};
+  const issues=[],deadline=Date.now()+TOTAL_TIMEOUT,repository=repoPath();
+  // Resolve styles first, even when their approved Issue is on a later page.
+  async function finish(warning){
+    const userCategories=await resolveUserCategories(issues,categories,repository);
+    const knownCategories=[...categories,...userCategories],content={items:[],quizzes:[],categories:userCategories},seen=new Set();
+    for(const issue of issues){
+      let item;
+      try{
+        if(typeof issue?.title!=='string')continue;
+        if(issue.title.startsWith('Продам: '))item=await readListing(issue,knownCategories,repository);
+        else if(issue.title.startsWith('Тест: '))item=await readUserQuiz(issue,knownCategories,repository);
+      }catch{continue;}
+      if(item&&!seen.has(item.id)){seen.add(item.id);content[item.kind==='quiz'?'quizzes':'items'].push(item);}
+    }
+    if(warning)content.warning=warning;
+    return content;
+  }
   for(let page=1;page<=MAX_PAGES;page++) {
     const remaining=deadline-Date.now();
-    if(remaining<=0)return partial('Не все объявления успели загрузиться. Обнови страницу позже.');
-    const controller=new AbortController();
-    let timer;
+    if(remaining<=0)return finish('Не все публикации успели загрузиться. Обнови страницу позже.');
+    const controller=new AbortController();let timer;
     try {
-      const issues=await Promise.race([
+      const records=await Promise.race([
         (async()=>{
           const response=await fetch('https://api.github.com/repos/'+repository+'/issues?state=open&labels=approved&per_page='+PAGE_SIZE+'&page='+page,{signal:controller.signal,cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{Accept:'application/vnd.github+json'}});
           if(!response.ok)throw Error(FAILURE);
@@ -64,24 +79,14 @@ export async function communityContent(categories){
         })(),
         new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error(FAILURE));},Math.min(PAGE_TIMEOUT,remaining));})
       ]);
-      for(const issue of issues) {
-        if(Date.now()>=deadline)return partial('Не все объявления успели загрузиться. Обнови страницу позже.');
-        // One malformed publication cannot discard other approved content.
-        let item;
-        try{
-          if(typeof issue?.title!=='string')continue;
-          if(issue.title.startsWith('Продам: '))item=await readListing(issue,categories,repository);
-          else if(issue.title.startsWith('Тест: '))item=await readUserQuiz(issue,categories,repository);
-        }catch{continue;}
-        if(item&&!seen.has(item.id)){seen.add(item.id);content[item.kind==='quiz'?'quizzes':'items'].push(item);}
-      }
-      if(issues.length<PAGE_SIZE)return content;
+      issues.push(...records);
+      if(records.length<PAGE_SIZE)return finish();
     }catch {
-      if(content.items.length||content.quizzes.length)return partial('Часть публикаций не загрузилась. Обнови страницу позже.');
+      if(issues.length)return finish('Часть публикаций не загрузилась. Обнови страницу позже.');
       throw Error(FAILURE);
     }finally{clearTimeout(timer);}
   }
-  return partial('Показаны первые 1000 заявок. Остальные можно посмотреть в GitHub Issues.');
+  return finish('Показаны первые 1000 заявок. Остальные можно посмотреть в GitHub Issues.');
 }
 export async function sellerItems(categories){
   const content=await communityContent(categories);
