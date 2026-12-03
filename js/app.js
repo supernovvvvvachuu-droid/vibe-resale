@@ -1,17 +1,19 @@
-import {saleLink, repoPath} from './listings.mjs?v=20261129-1';
-import { api, setCSRF } from './api.mjs?v=20261129-1';
-import { scoreQuiz, readGuestFavorites, safeImagePath } from './core.mjs?v=20261129-1';
-import { e, icon, header, footer, empty, intro } from './components.mjs?v=20261129-1';
-import * as views from './views.mjs?v=20261129-1';
-import * as owner from './owner-sections.mjs?v=20261129-1';
-import { uploadOwnerImages } from './owner-upload.mjs?v=20261129-1';
-import { creator, handleBuilder, readSubmission, quizIssueTransfer } from './creator.mjs?v=20261129-1';
-import { validateQuizData, quizIssueBody } from './quiz-data.mjs?v=20261129-1';
-import { handleCompositionBuilder, updateCompositionForm } from './composition-form.mjs?v=20261129-1';
-import { initTurnstile, mountTurnstile, turnstileToken, resetTurnstile, clearTurnstile, clearAllTurnstile } from './turnstile.mjs?v=20261129-1';
+import {saleLink, repoPath} from './listings.mjs?v=20261204-1';
+import { api, setCSRF } from './api.mjs?v=20261204-1';
+import { scoreQuiz, readGuestFavorites, safeImagePath } from './core.mjs?v=20261204-1';
+import { e, icon, header, footer, empty, intro } from './components.mjs?v=20261204-1';
+import * as views from './views.mjs?v=20261204-1';
+import * as owner from './owner-sections.mjs?v=20261204-1';
+import { uploadOwnerImages } from './owner-upload.mjs?v=20261204-1';
+import { creator, handleBuilder, readSubmission, quizIssueTransfer, categoryIssueTransfer } from './creator.mjs?v=20261204-1';
+import { validateQuizData, quizIssueBody } from './quiz-data.mjs?v=20261204-1';
+import { validateCategoryData, categoryIssueBody } from './category-data.mjs?v=20261204-1';
+import { updateSidebarNavigation } from './navigation.mjs?v=20261204-1';
+import { handleCompositionBuilder, updateCompositionForm } from './composition-form.mjs?v=20261204-1';
+import { initTurnstile, mountTurnstile, turnstileToken, resetTurnstile, clearTurnstile, clearAllTurnstile } from './turnstile.mjs?v=20261204-1';
 
 const emptyCatalog=()=>({categories:[],quizzes:[],items:[],links:[],collections:[]});
-const state={catalog:emptyCatalog(),user:null,authProvider:null,accessMode:null,cmsAvailable:false,ownerSignIn:false,favorites:[],mine:[],queue:[],users:[],adminContent:[],attempt:null,pendingQuizIssue:null};
+const state={catalog:emptyCatalog(),user:null,authProvider:null,accessMode:null,cmsAvailable:false,ownerSignIn:false,favorites:[],mine:[],queue:[],users:[],adminContent:[],attempt:null,pendingQuizIssue:null,pendingCategoryIssue:null};
 const main=document.querySelector('#main'),dialog=document.querySelector('#auth-dialog');
 const guestFavorites=()=>readGuestFavorites({getItem:key=>localStorage.getItem(key)});
 let renderVersion=0,toastTimer,authMode='login',authVersion=0,initialized=false,sessionCheck;
@@ -24,7 +26,7 @@ function forgetSession(){
   authVersion++;
   clearAllTurnstile();
   state.user=null;state.authProvider=null;setCSRF(null);
-  state.mine=[];state.queue=[];state.users=[];state.adminContent=[];state.attempt=null;state.pendingQuizIssue=null;
+  state.mine=[];state.queue=[];state.users=[];state.adminContent=[];state.attempt=null;state.pendingQuizIssue=null;state.pendingCategoryIssue=null;
   state.favorites=inviteOnly()?[]:guestFavorites();
   if(inviteOnly())state.catalog=emptyCatalog();
 }
@@ -47,11 +49,12 @@ async function loadContent(){if(inviteOnly()&&!state.user){state.catalog=emptyCa
 async function handleAuthFailure(error){if(error.status!==401)return false;forgetSession();await render({scroll:false});return true;}
 async function render({scroll=true}={}){
   const version=++renderVersion,url=currentRoute(),path=url.pathname,parts=path.split('/').filter(Boolean);let html='';
+  updateSidebarNavigation(document,url);
   document.querySelector('#header').innerHTML=header(state,path);
   document.querySelector('#footer').innerHTML=footer(state);
   try{
     if(path==='/sell')html=intro('Для продавцов','Выставить вещь','Укажи цену, добавь фото и оставь ссылку на Авито или Telegram. После ручной проверки покупатель увидит вещь в каталоге и свяжется с тобой напрямую.')+`<div class="form-card"><h2>Публикация через GitHub</h2><p>Войди в GitHub, замени название после «Продам: », заполни поля и перетащи фото под заголовок «Фото». Сохрани заголовки полей. Нажми Create и дождись ручной проверки администратором. После одобрения объявление появится в каталоге. Первое фото станет обложкой.</p><p>Изменение названия, текста или ссылки отправляет объявление на повторную проверку. Чтобы снять вещь с продажи, закрой своё объявление кнопкой Close issue.</p><a class="button primary" href="${e(saleLink())}">Добавить объявление на GitHub ↗</a></div>`;
-    else if(browseOnly()&&path==='/create'){state.pendingQuizIssue=null;html=creator(state,url.searchParams);}
+    else if(browseOnly()&&path==='/create'){state.pendingQuizIssue=null;state.pendingCategoryIssue=null;html=creator(state,url.searchParams);}
     else if(browseOnly()&&['/account','/admin'].includes(path))html=browseNotice();
     else if(inviteOnly()&&!state.user)html=authGate();
     else if(path==='/')html=views.home(state);
@@ -129,7 +132,7 @@ async function favorite(button){
 document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');if(!button)return;const action=button.dataset.action;
   try{
-    if(browseOnly()&&!['favorite','reload','start-quiz','previous-question','exit-quiz','share-result','close-auth','copy-quiz-issue','add-result','remove-result','add-question','remove-question','add-answer','remove-answer'].includes(action)){toast('Эта операция недоступна без входа. Тест можно создать через редактор.');return;}
+    if(browseOnly()&&!['favorite','reload','start-quiz','previous-question','exit-quiz','share-result','close-auth','copy-quiz-issue','copy-category-issue','add-result','remove-result','add-question','remove-question','add-answer','remove-answer'].includes(action)){toast('Эта операция недоступна без входа. Тест или вайб можно предложить через редактор.');return;}
     if(action==='auth')showAuth();
     else if(action==='register')showAuth('register');
     else if(action==='close-auth'){clearTurnstile(document.querySelector('#auth-form'));dialog.close();}
@@ -144,6 +147,12 @@ document.addEventListener('click',async event=>{
       const pending=state.pendingQuizIssue,field=document.querySelector('#quiz-issue-body'),status=document.querySelector('#quiz-copy-status');
       if(!pending||!field||!status)throw new Error('Сначала подготовь тест к отправке.');
       try{await navigator.clipboard.writeText(pending.body);status.textContent='Тест скопирован. Теперь открой GitHub и вставь его в описание нового Issue.';toast('Тест скопирован');}
+      catch{const details=field.closest('details');if(details)details.open=true;field.focus();field.select();status.textContent='Браузер не разрешил копирование. Текст выделен: скопируй его вручную и вставь на GitHub.';}
+    }
+    else if(action==='copy-category-issue'){
+      const pending=state.pendingCategoryIssue,field=document.querySelector('#category-issue-body'),status=document.querySelector('#category-copy-status');
+      if(!pending||!field||!status)throw new Error('Сначала подготовь вайб к отправке.');
+      try{await navigator.clipboard.writeText(pending.body);status.textContent='Заявка скопирована. Теперь открой GitHub и вставь её в описание нового Issue.';toast('Заявка скопирована');}
       catch{const details=field.closest('details');if(details)details.open=true;field.focus();field.select();status.textContent='Браузер не разрешил копирование. Текст выделен: скопируй его вручную и вставь на GitHub.';}
     }
     else if(action==='owner-photo-remove'){
@@ -161,9 +170,11 @@ document.addEventListener('click',async event=>{
   }catch(error){await handleAuthFailure(error);toast(error.message,true);button.disabled=false;}
 });
 function clearQuizTransfer(){state.pendingQuizIssue=null;const panel=document.querySelector('#quiz-issue-transfer');if(panel)panel.replaceChildren();}
+function clearCategoryTransfer(){state.pendingCategoryIssue=null;const panel=document.querySelector('#category-issue-transfer');if(panel)panel.replaceChildren();}
 document.addEventListener('change',async event=>{
   const target=event.target;
   if(target.closest('#quiz-issue-form'))clearQuizTransfer();
+  if(target.closest('#category-issue-form'))clearCategoryTransfer();
   if(target.name==='photos'&&target.closest('#owner-entry-form')){
     const form=target.closest('form'),status=form.querySelector('[data-owner-upload-status]'),errorEl=form.querySelector('.form-error');
     if(form.dataset.uploading==='true')return;
@@ -180,13 +191,13 @@ document.addEventListener('change',async event=>{
   if(target.name==='answer'&&state.attempt)state.attempt.answers[state.attempt.index]=Number(target.value);
   if(target.id==='link-quiz'){const quiz=state.catalog.quizzes.find(q=>q.id===target.value);document.querySelector('#link-result').innerHTML=quiz?.results.map(r=>`<option value="${e(r.id)}">${e(r.title)}</option>`).join('')||'';}
 });
-document.addEventListener('input',event=>{if(event.target.closest('#quiz-issue-form'))clearQuizTransfer();if(event.target.classList.contains('material-percent'))updateCompositionForm(event.target.closest('form'));});
+document.addEventListener('input',event=>{if(event.target.closest('#quiz-issue-form'))clearQuizTransfer();if(event.target.closest('#category-issue-form'))clearCategoryTransfer();if(event.target.classList.contains('material-percent'))updateCompositionForm(event.target.closest('form'));});
 document.addEventListener('submit',async event=>{
   const form=event.target;if(!(form instanceof HTMLFormElement))return;event.preventDefault();if(form.dataset.busy==='true')return;
   const errorEl=form.querySelector('.form-error');if(errorEl)errorEl.textContent='';
   const submit=event.submitter||form.querySelector('[type=submit]');
   try{
-    if(browseOnly()&&!['catalog-filters','quiz-filters','quiz-answer','owner-shop-filters','owner-blog-filters','quiz-issue-form'].includes(form.id))throw new Error('В этой версии нет регистрации и отправки публикаций.');
+    if(browseOnly()&&!['catalog-filters','quiz-filters','quiz-answer','owner-shop-filters','owner-blog-filters','quiz-issue-form','category-issue-form'].includes(form.id))throw new Error('В этой версии нет регистрации и отправки публикаций.');
     if(['catalog-filters','quiz-filters','owner-shop-filters','owner-blog-filters'].includes(form.id)){const params=new URLSearchParams();for(const [key,value]of new FormData(form))if(String(value).trim()&&!(key==='sort'&&value==='new'))params.set(key,String(value));const path=currentRoute().pathname;location.hash=path+(params.size?'?'+params.toString():'');return;}
     if(form.id==='quiz-answer'){const fd=new FormData(form),value=fd.get('answer');if(value===null)throw new Error('Выбери ответ, который ближе тебе.');const a=state.attempt,q=state.catalog.quizzes.find(q=>q.id===a.quizId);a.answers[a.index]=Number(value);if(a.index<q.questions.length-1){a.index++;await render();}else{const result=scoreQuiz(q,a.answers);a.resultId=result.id;location.hash=`/quiz/${encodeURIComponent(q.id)}/result/${encodeURIComponent(result.id)}`;}return;}
     form.dataset.busy='true';form.querySelectorAll('[type=submit]').forEach(b=>b.disabled=true);
@@ -199,6 +210,16 @@ document.addEventListener('submit',async event=>{
       const panel=document.querySelector('#quiz-issue-transfer');
       if(!panel)throw new Error('Открой редактор ещё раз.');
       panel.innerHTML=quizIssueTransfer(state.pendingQuizIssue);panel.scrollIntoView({block:'start'});
+    }
+    else if(form.id==='category-issue-form'){
+      if(!browseOnly()||form.dataset.kind!=='category')throw new Error('Открой форму нового вайба.');
+      const submission=readSubmission(form);
+      if(submission.kind!=='category')throw new Error('Через эту форму отправляются только новые вайбы.');
+      const category=validateCategoryData(submission.data,state.catalog.categories),body=categoryIssueBody(category);
+      state.pendingCategoryIssue={name:category.name,body,repository:repoPath()};
+      const panel=document.querySelector('#category-issue-transfer');
+      if(!panel)throw new Error('Открой форму ещё раз.');
+      panel.innerHTML=categoryIssueTransfer(state.pendingCategoryIssue);panel.scrollIntoView({block:'start'});
     }
     else if(form.id==='auth-form'){
       const mode=authMode,fd=new FormData(form),data={username:String(fd.get('username')),password:String(fd.get('password'))};
@@ -223,7 +244,7 @@ document.addEventListener('submit',async event=>{
   finally{resetTurnstile(form);form.dataset.busy='false';form.querySelectorAll('[type=submit]').forEach(b=>b.disabled=false);}
 });
 document.addEventListener('close',event=>{if(event.target===dialog)clearTurnstile(document.querySelector('#auth-form'));},true);
-window.addEventListener('hashchange',()=>{clearTurnstile(document.querySelector('#auth-form'));dialog.close();render();});
+window.addEventListener('hashchange',()=>{state.pendingQuizIssue=null;state.pendingCategoryIssue=null;clearTurnstile(document.querySelector('#auth-form'));dialog.close();render();});
 window.addEventListener('storage',event=>{if(event.key==='vibe-session-change')return revalidateSession();});
 window.addEventListener('pageshow',()=>revalidateSession());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')return revalidateSession();});

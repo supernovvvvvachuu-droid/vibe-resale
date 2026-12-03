@@ -1,5 +1,5 @@
-import { escapeHTML as e } from './core.mjs?v=20261129-1';
-import { MATERIALS, normalizeComposition } from './materials.mjs?v=20261129-1';
+import { escapeHTML as e } from './core.mjs?v=20261204-1';
+import { MATERIALS, normalizeComposition } from './materials.mjs?v=20261204-1';
 
 export function compositionRow(index,part={}) {
   const other=part.material==='other';

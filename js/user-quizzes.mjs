@@ -1,5 +1,5 @@
-import {hasCurrentApproval} from './approval.mjs?v=20261129-1';
-import {parseQuizIssueBody} from './quiz-data.mjs?v=20261129-1';
+import {hasCurrentApproval} from './approval.mjs?v=20261204-1';
+import {parseQuizIssueBody} from './quiz-data.mjs?v=20261204-1';
 
 export async function readUserQuiz(issue,categories,repository='supernovvvvvachuu-droid/vibe-resale') {
   try{

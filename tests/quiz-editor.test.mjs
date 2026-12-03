@@ -6,7 +6,7 @@ import { header, footer } from '../js/components.mjs';
 const state={accessMode:'browse-only',favorites:[],mine:[],catalog:{categories:[{id:'grunge',name:'Гранж'},{id:'coquette',name:'Кокетка'}],quizzes:[],items:[],links:[],collections:[]}};
 
 test('guests get the working quiz builder and accurate public GitHub instructions',()=>{
-  for(const type of ['quiz','item','category','link']){
+  for(const type of ['quiz','item','link']){
     const html=creator(state,new URLSearchParams({type}));
     assert.match(html,/<form id="quiz-issue-form" data-kind="quiz">/);
     assert.match(html,/Для работы в редакторе регистрация не нужна/);

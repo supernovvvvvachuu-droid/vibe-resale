@@ -3,12 +3,17 @@ import { readFileSync } from 'node:fs';
 import { listingStyleFromBody } from '../js/style-policy.mjs';
 import { APPROVED_LABEL, REVIEW_LABEL_PREFIX, approvalPayload } from '../js/approval.mjs';
 import { parseQuizIssueBody } from '../js/quiz-data.mjs';
+import { parseCategoryIssueBody } from '../js/category-data.mjs';
+import { resolveUserCategories } from '../js/user-categories.mjs';
 
 const WRITE_PERMISSIONS=new Set(['admin','maintain','write']);
 const TRUSTED_CATEGORIES=JSON.parse(readFileSync(new URL('../catalog.json',import.meta.url),'utf8')).categories;
 const REPOSITORY=/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?\/[a-z0-9_.-]{1,100}$/i;
 const LOGIN=/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i;
 const MAX_RESPONSE_BYTES=524288;
+// Approved pages include up to 100 complete quiz bodies, unlike single records.
+const MAX_APPROVED_PAGE_BYTES=8*1024*1024;
+const APPROVED_PAGE_SIZE=100,MAX_APPROVED_PAGES=10;
 
 export class GitHubRequestError extends Error {
   constructor(status){super(`GitHub API request failed (${status}).`);this.name='GitHubRequestError';this.status=status;}
@@ -25,10 +30,10 @@ function isIssueNumber(number){return Number.isSafeInteger(number)&&number>0;}
 function numberPath(number){if(!isIssueNumber(number))throw new Error('Invalid issue number.');return String(number);}
 export function reviewLabel(issue,repository){return REVIEW_LABEL_PREFIX+createHash('sha256').update(approvalPayload(issue,repository),'utf8').digest('base64url');}
 
-async function readJSON(response){
+async function readJSON(response,maxBytes=MAX_RESPONSE_BYTES){
   if(!response.body)return null;
   const reader=response.body.getReader(),parts=[];let bytes=0;
-  while(true){const chunk=await reader.read();if(chunk.done)break;bytes+=chunk.value.byteLength;if(bytes>MAX_RESPONSE_BYTES){await reader.cancel();throw new Error('GitHub response is too large.');}parts.push(chunk.value);}
+  while(true){const chunk=await reader.read();if(chunk.done)break;bytes+=chunk.value.byteLength;if(bytes>maxBytes){await reader.cancel();throw new Error('GitHub response is too large.');}parts.push(chunk.value);}
   if(!bytes)return null;
   const all=new Uint8Array(bytes);let offset=0;for(const part of parts){all.set(part,offset);offset+=part.byteLength;}
   try{return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(all));}catch{throw new Error('Invalid GitHub response.');}
@@ -40,11 +45,11 @@ export function createGitHubAPI(repository,token,{fetchImpl=globalThis.fetch}={}
   if(!REPOSITORY.test(repository)||repository.split('/')[1]==='.'||repository.split('/')[1]==='..')throw new Error('Invalid repository.');
   if(typeof token!=='string'||!token.length||/[\r\n]/.test(token))throw new Error('Missing workflow token.');
   const base='https://api.github.com/repos/'+repository;
-  async function request(method,path,body){
+  async function request(method,path,body,maxBytes=MAX_RESPONSE_BYTES){
     if(!path.startsWith('/')||path.includes('\\')||/[\r\n]/.test(path))throw new Error('Invalid API path.');
     const response=await fetchImpl(base+path,{method,headers:{Accept:'application/vnd.github+json',Authorization:`Bearer ${token}`,'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
     if(!response.ok){await response.body?.cancel();throw new GitHubRequestError(response.status);}
-    return readJSON(response);
+    return readJSON(response,maxBytes);
   }
   async function ensureLabel(name,color,description){
     let label;
@@ -62,6 +67,10 @@ export function createGitHubAPI(repository,token,{fetchImpl=globalThis.fetch}={}
   }
   return {
     getIssue:number=>request('GET','/issues/'+numberPath(number)),
+    listApprovedIssues(page){
+      if(!Number.isSafeInteger(page)||page<1||page>MAX_APPROVED_PAGES)throw new Error('Invalid approved issue page.');
+      return request('GET','/issues?state=open&labels=approved&per_page='+APPROVED_PAGE_SIZE+'&page='+page,undefined,MAX_APPROVED_PAGE_BYTES);
+    },
     async getPermission(login){if(!LOGIN.test(login))return 'none';return (await request('GET','/collaborators/'+encodeURIComponent(login)+'/permission'))?.permission??'none';},
     async removeLabel(number,name){try{await request('DELETE','/issues/'+numberPath(number)+'/labels/'+encodeURIComponent(name));}catch(error){if(!(error instanceof GitHubRequestError)||error.status!==404)throw error;}},
     addLabel:(number,name)=>request('POST','/issues/'+numberPath(number)+'/labels',{labels:[name]}),
@@ -81,14 +90,32 @@ function assertCurrentIssue(issue,number,repository){
   approvalPayload(issue,repository);names(issue);
 }
 function matchesSnapshot(current,snapshot,repository){return current.state==='open'&&names(current).includes(APPROVED_LABEL)&&approvalPayload(current,repository)===approvalPayload(snapshot,repository);}
-function submissionKind(snapshot){return snapshot.title.startsWith('Продам: ')?'listing':snapshot.title.startsWith('Тест: ')?'quiz':null;}
-function validSubmission(snapshot){
+function submissionKind(snapshot){return snapshot.title.startsWith('Продам: ')?'listing':snapshot.title.startsWith('Тест: ')?'quiz':snapshot.title.startsWith('Вайб: ')?'category':null;}
+async function moderationCategories(api,repository,excludeIssue){
+  const issues=[];
+  for(let page=1;page<=MAX_APPROVED_PAGES;page++){
+    const data=await api.listApprovedIssues(page);
+    if(!Array.isArray(data)||data.length>APPROVED_PAGE_SIZE)throw new Error('Invalid approved category source.');
+    issues.push(...data);
+    if(data.length<APPROVED_PAGE_SIZE)return [...TRUSTED_CATEGORIES,...await resolveUserCategories(issues,TRUSTED_CATEGORIES,repository,{excludeIssue})];
+  }
+  // A full final page may hide an older duplicate or a missing dependency.
+  // Approval cannot rely on an incomplete catalogue of approved categories.
+  throw new Error('Approved category source exceeds the moderation limit.');
+}
+function validSubmission(snapshot,categories){
   const kind=submissionKind(snapshot);
-  if(kind==='listing')return listingStyleFromBody(snapshot.body,TRUSTED_CATEGORIES)!==null;
-  if(kind!=='quiz')return false;
+  if(kind==='listing')return listingStyleFromBody(snapshot.body,categories)!==null;
   try{
-    const data=parseQuizIssueBody(snapshot.body,TRUSTED_CATEGORIES);
-    return snapshot.title==='Тест: '+data.title;
+    if(kind==='category'){
+      const data=parseCategoryIssueBody(snapshot.body,categories);
+      return snapshot.title==='Вайб: '+data.name;
+    }
+    if(kind==='quiz'){
+      const data=parseQuizIssueBody(snapshot.body,categories);
+      return snapshot.title==='Тест: '+data.title;
+    }
+    return false;
   }catch{return false;}
 }
 
@@ -123,7 +150,13 @@ export async function moderateIssue({event,repository,api}){
   }
   // Proof must refer to the exact text the moderator saw in the label event,
   // never to a newer body fetched after the author made another edit.
-  if(!validSubmission(snapshot)){
+  let categories;
+  try{categories=await moderationCategories(api,repository,snapshot.number);}
+  catch{
+    await invalidate(api,current);
+    throw new Error('Approved categories are unavailable. Review again after the source recovers.');
+  }
+  if(!validSubmission(snapshot,categories)){
     await invalidate(api,current);return {action:'invalid'};
   }
   if(!matchesSnapshot(current,snapshot,repository)){
