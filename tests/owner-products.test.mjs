@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { money, safeImagePath, filterItems, scoreQuiz } from '../js/core.mjs';
+import { money, safeImagePath, filterItems, scoreQuiz, escapeHTML } from '../js/core.mjs';
 import { itemCard, itemComposition } from '../js/components.mjs';
 import { item } from '../js/views.mjs';
 import { normalizeComposition } from '../js/materials.mjs';
+import { validatedExternalUrl } from '../js/link-policy.mjs';
 const catalog=JSON.parse(await readFile(new URL('../catalog.json',import.meta.url),'utf8'));
 const products=catalog.items.filter(item=>item.ownerItem===true),state={catalog,favorites:[]};
 
@@ -12,7 +13,8 @@ test('all sixteen supplied things keep real photos and owner-confirmed prices',a
   assert.equal(products.length,16);
   let total=0;
   for(const product of products){
-    assert.ok(Number.isSafeInteger(product.price)&&product.price>0&&product.price<=3000);assert.equal(product.externalUrl,null);
+    assert.ok(Number.isSafeInteger(product.price)&&product.price>0&&product.price<=3000);
+    if(product.externalUrl!==null){assert.equal(validatedExternalUrl(product.externalUrl),product.externalUrl);assert.equal(new URL(product.externalUrl).hostname,'www.avito.ru');assert.equal(product.marketplace,'Авито');}
     assert.equal(product.image,product.images[0]);
     if(product.composition)normalizeComposition(product.composition);
     for(const path of product.images){
@@ -33,11 +35,15 @@ test('owner cards never present missing prices as free or real things as demo ph
   assert.equal(money(null),'Цена уточняется');assert.equal(money(undefined),'Цена уточняется');
   assert.match(itemCard(state,{...products[0],price:null}),/Цена уточняется/);
 });
-test('the detail page retains the label text and full safe gallery without an invented purchase button',()=>{
-  const product=products[0],html=item(state,product.id);
-  assert.match(html,/Нажми на фото/);assert.ok(html.includes(product.compositionNote));
-  for(const image of product.images)assert.ok(html.includes(`href="${image}"`));
-  assert.doesNotMatch(html,/Демонстрационная вещь|Это демонстрационный пример|class="button primary" href="https:/);
+test('owner detail pages retain galleries and enable safe purchase buttons only for supplied links',()=>{
+  for(const product of products){
+    const html=item(state,product.id);
+    assert.match(html,/Нажми на фото/);if(product.compositionNote)assert.ok(html.includes(escapeHTML(product.compositionNote)),product.id);
+    for(const image of product.images)assert.ok(html.includes(`href="${image}"`));
+    assert.doesNotMatch(html,/Демонстрационная вещь|Это демонстрационный пример/);
+    if(product.externalUrl){assert.ok(html.includes(`class="button primary" href="${product.externalUrl}" target="_blank" rel="noopener noreferrer nofollow"`));assert.match(html,/Открыть объявление на Авито/);}
+    else assert.doesNotMatch(html,/class="button primary" href="https:/);
+  }
 });
 test('unknown prices are excluded from a price limit and appear last in price sorting',()=>{
   const known={...products[0],id:'priced',price:500};
